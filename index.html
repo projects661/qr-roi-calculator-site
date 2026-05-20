@@ -1,0 +1,1455 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR ROI Calculator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7f3;
+      --bg-grid: rgba(25, 48, 43, 0.07);
+      --surface: #ffffff;
+      --surface-2: #f0f4ef;
+      --ink: #16211f;
+      --muted: #61736d;
+      --soft: #879892;
+      --line: #d8e1dd;
+      --line-strong: #bac8c2;
+      --accent: #0f8b68;
+      --accent-dark: #086449;
+      --blue: #315a9f;
+      --coral: #e85d4f;
+      --amber: #f2a541;
+      --steel: #76817f;
+      --success-bg: #e8f6ef;
+      --info-bg: #eaf1ff;
+      --danger-bg: #fff0ed;
+      --warning-bg: #fff6df;
+      --shadow: 0 18px 44px rgba(22, 33, 31, 0.11);
+      --radius: 8px;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-height: 100%;
+      background: var(--bg);
+    }
+
+    body {
+      min-height: 100%;
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.45;
+      background:
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(0deg, var(--bg-grid) 1px, transparent 1px),
+        var(--bg);
+      background-size: 44px 44px;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      color: inherit;
+    }
+
+    .page {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 40px;
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+
+    .page-title {
+      margin-bottom: 18px;
+    }
+
+    .page-title h1 {
+      font-size: 2.4rem;
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .calculator {
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.91);
+      box-shadow: var(--shadow);
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .step {
+      display: grid;
+      min-height: 66px;
+      place-items: center;
+      gap: 4px;
+      border: 0;
+      border-radius: 0;
+      background: var(--surface-2);
+      cursor: pointer;
+      padding: 10px 8px;
+      color: var(--muted);
+      text-align: center;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .step:hover {
+      background: #e8eee8;
+      color: var(--ink);
+    }
+
+    .step.active {
+      background: var(--surface);
+      color: var(--accent-dark);
+    }
+
+    .step-num {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--soft);
+    }
+
+    .step-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+    }
+
+    .progress-line {
+      position: relative;
+      height: 5px;
+      background: #dce5e0;
+    }
+
+    .progress-line span {
+      display: block;
+      width: var(--progress);
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--blue));
+      transition: width 0.22s ease;
+    }
+
+    .workspace {
+      min-width: 0;
+      padding: 28px;
+    }
+
+    .screen {
+      animation: fade-in 0.2s ease;
+    }
+
+    @keyframes fade-in {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .screen-head {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .screen-kicker {
+      color: var(--accent-dark);
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .screen-title {
+      font-size: 2.1rem;
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+
+    .screen-sub {
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .layout-2col {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .layout-wide {
+      grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+    }
+
+    .section-label {
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .input-stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .input-field {
+      display: grid;
+      grid-template-columns: minmax(120px, 1fr) minmax(150px, 180px);
+      gap: 12px;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      padding: 0 0 10px;
+    }
+
+    .field-label {
+      display: block;
+      color: var(--ink);
+      font-weight: 760;
+      font-size: 0.92rem;
+    }
+
+    .hint {
+      display: block;
+      margin-top: 2px;
+      color: var(--soft);
+      font-size: 0.78rem;
+    }
+
+    .input-control {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+      transition: border 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .input-control:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 139, 104, 0.14);
+    }
+
+    .input-control input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      padding: 10px 9px;
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.92rem;
+    }
+
+    .unit {
+      flex: 0 0 auto;
+      padding: 10px 9px;
+      border-left: 1px solid var(--line);
+      color: var(--muted);
+      background: #f8faf7;
+      font-size: 0.76rem;
+      white-space: nowrap;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric-grid.three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .metric {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 15px;
+    }
+
+    .metric.success {
+      border-color: #b7dccb;
+      background: var(--success-bg);
+    }
+
+    .metric.warning {
+      border-color: #edd18b;
+      background: var(--warning-bg);
+    }
+
+    .metric.danger {
+      border-color: #f2c1b9;
+      background: var(--danger-bg);
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 850;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .metric-value {
+      margin-top: 5px;
+      font-family: var(--mono);
+      font-size: 1.55rem;
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+    }
+
+    .metric-sub {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .hero-metric {
+      display: grid;
+      gap: 12px;
+      align-items: center;
+      min-height: 150px;
+      border: 1px solid #b7dccb;
+      border-radius: var(--radius);
+      background:
+        linear-gradient(90deg, rgba(15, 139, 104, 0.12) 1px, transparent 1px),
+        var(--success-bg);
+      background-size: 18px 18px;
+      padding: 22px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .hero-metric .metric-value {
+      color: var(--accent-dark);
+      font-size: 3rem;
+    }
+
+    .callout {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--blue);
+      border-radius: var(--radius);
+      background: var(--info-bg);
+      padding: 14px;
+      color: #244375;
+      font-size: 0.92rem;
+    }
+
+    .callout.success {
+      border-left-color: var(--accent);
+      background: var(--success-bg);
+      color: var(--accent-dark);
+    }
+
+    .callout.warning {
+      border-left-color: var(--amber);
+      background: var(--warning-bg);
+      color: #7a520e;
+    }
+
+    .callout.danger {
+      border-left-color: var(--coral);
+      background: var(--danger-bg);
+      color: #99362e;
+    }
+
+    .callout-mark {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      place-items: center;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.72);
+      font-weight: 900;
+    }
+
+    .comparison-stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .compare-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 38px minmax(0, 1fr);
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .compare-box {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .compare-box.after {
+      border-color: #b7dccb;
+      background: var(--success-bg);
+    }
+
+    .compare-arrow {
+      display: grid;
+      place-items: center;
+      color: var(--blue);
+      font-weight: 900;
+      font-size: 1.1rem;
+    }
+
+    .capacity-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .capacity-row {
+      display: grid;
+      grid-template-columns: minmax(105px, 150px) minmax(0, 1fr) 70px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .capacity-name {
+      min-width: 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 760;
+    }
+
+    .track {
+      position: relative;
+      height: 34px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #eef3ee;
+    }
+
+    .fill {
+      display: flex;
+      width: var(--w);
+      min-width: 34px;
+      height: 100%;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 9px;
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 800;
+      transition: width 0.25s ease;
+    }
+
+    .fill.press {
+      background: var(--accent);
+    }
+
+    .fill.heater {
+      background: var(--coral);
+    }
+
+    .fill.cooling {
+      background: var(--steel);
+    }
+
+    .fill.limit {
+      box-shadow: inset 0 0 0 3px #ffffff, inset 0 0 0 5px currentColor;
+    }
+
+    .capacity-value {
+      min-width: 0;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      text-align: right;
+      color: var(--muted);
+    }
+
+    .gap-track {
+      position: relative;
+      height: 44px;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: #edf3ef;
+    }
+
+    .gap-captured {
+      position: absolute;
+      inset: 0 auto 0 0;
+      display: flex;
+      width: var(--captured);
+      min-width: 40px;
+      align-items: center;
+      padding: 0 14px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 850;
+    }
+
+    .gap-lost {
+      position: absolute;
+      inset: 0 0 0 auto;
+      display: flex;
+      width: var(--lost);
+      min-width: 0;
+      align-items: center;
+      justify-content: center;
+      border-left: 1px dashed var(--coral);
+      background: repeating-linear-gradient(
+        45deg,
+        rgba(232, 93, 79, 0.18),
+        rgba(232, 93, 79, 0.18) 8px,
+        rgba(255, 240, 237, 0.7) 8px,
+        rgba(255, 240, 237, 0.7) 16px
+      );
+      color: #99362e;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 850;
+      text-align: center;
+    }
+
+    .stage-line {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .stage {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 14px;
+    }
+
+    .stage b {
+      display: block;
+      margin-top: 5px;
+      font-family: var(--mono);
+      font-size: 1.2rem;
+      color: var(--accent-dark);
+      overflow-wrap: anywhere;
+    }
+
+    .report {
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .report-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px;
+      border-bottom: 1px solid var(--line);
+      background: #f7faf6;
+    }
+
+    .report-brand {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 850;
+      text-transform: uppercase;
+      letter-spacing: 0;
+    }
+
+    .report-title {
+      margin-top: 3px;
+      font-size: 1.35rem;
+      font-weight: 850;
+    }
+
+    .report-meta {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .report-body {
+      display: grid;
+      gap: 0;
+    }
+
+    .report-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .report-cell {
+      min-width: 0;
+      padding: 16px 18px;
+    }
+
+    .report-cell + .report-cell {
+      border-left: 1px solid var(--line);
+    }
+
+    .report-highlight {
+      padding: 20px 18px;
+      text-align: center;
+      background: var(--success-bg);
+      border-bottom: 1px solid #b7dccb;
+    }
+
+    .report-highlight .metric-value {
+      color: var(--accent-dark);
+      font-size: 2.6rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .button,
+    .nav-button {
+      display: inline-flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 10px 14px;
+      cursor: pointer;
+      color: var(--ink);
+      font-weight: 820;
+      text-decoration: none;
+      transition: background 0.18s ease, border 0.18s ease, transform 0.18s ease;
+    }
+
+    .button:hover,
+    .nav-button:hover {
+      border-color: var(--accent);
+      background: #f3faf6;
+      transform: translateY(-1px);
+    }
+
+    .button.primary,
+    .nav-button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .button.primary:hover,
+    .nav-button.primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .button.ghost {
+      background: transparent;
+    }
+
+    .nav-bar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--line);
+      background: #f8faf7;
+      padding: 16px 20px;
+    }
+
+    .nav-side {
+      display: flex;
+      gap: 10px;
+    }
+
+    .nav-button[disabled] {
+      cursor: not-allowed;
+      opacity: 0.45;
+      transform: none;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 980px) {
+      .layout-2col,
+      .layout-wide {
+        grid-template-columns: 1fr;
+      }
+
+      .stepper {
+        grid-template-columns: repeat(6, minmax(140px, 1fr));
+        overflow-x: auto;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .page {
+        width: min(100% - 20px, 1180px);
+        padding-top: 16px;
+      }
+
+      .screen-title {
+        font-size: 1.55rem;
+      }
+
+      .page-title h1 {
+        font-size: 2rem;
+      }
+
+      .hero-metric .metric-value,
+      .report-highlight .metric-value {
+        font-size: 2rem;
+      }
+
+      .workspace,
+      .report-cell {
+        padding: 18px;
+      }
+
+      .input-field,
+      .metric-grid,
+      .metric-grid.three,
+      .stage-line,
+      .report-row {
+        grid-template-columns: 1fr;
+      }
+
+      .report-cell + .report-cell {
+        border-left: 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .compare-row {
+        grid-template-columns: 1fr;
+      }
+
+      .compare-arrow {
+        transform: rotate(90deg);
+      }
+
+      .capacity-row {
+        grid-template-columns: 1fr;
+      }
+
+      .capacity-value {
+        text-align: left;
+      }
+
+      .nav-bar {
+        flex-direction: column;
+      }
+
+      .nav-side,
+      .nav-button {
+        width: 100%;
+      }
+
+      .actions .button {
+        flex: 1 1 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      .page {
+        width: 100%;
+        padding: 0;
+      }
+
+      .stepper,
+      .progress-line,
+      .nav-bar,
+      .actions {
+        display: none !important;
+      }
+
+      .calculator {
+        border: 0;
+        box-shadow: none;
+      }
+
+      .workspace {
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="page-title">
+      <h1>QR ROI Calculator</h1>
+    </header>
+
+    <main class="calculator" aria-label="QR ROI Calculator">
+      <h2 class="sr-only">Interactive six-step calculator</h2>
+      <nav class="stepper" id="stepper" aria-label="Calculator steps"></nav>
+      <div class="progress-line" aria-hidden="true"><span id="progress-fill"></span></div>
+      <section class="workspace" id="screen-root" aria-live="polite"></section>
+      <div class="nav-bar">
+        <button class="nav-button" id="btn-prev" type="button" data-action="prev">Back</button>
+        <div class="nav-side">
+          <button class="nav-button" type="button" data-action="restart">Restart</button>
+          <button class="nav-button primary" id="btn-next" type="button" data-action="next">Next</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const initialState = {
+        step: 0,
+        annualProd: 50000,
+        pressSpeed: 10,
+        hours: 6000,
+        energyPerTon: 800,
+        energyCost: 0.12,
+        margin: 300,
+        energyReduction: 25,
+        speedIncrease: 30,
+        qrContainerCost: 400000,
+        heaterCap: 9,
+        coolingCap: 11
+      };
+
+      const state = { ...initialState };
+
+      const steps = [
+        { key: "current", label: "Current operation" },
+        { key: "qr", label: "QR impact" },
+        { key: "qr_roi", label: "QR ROI" },
+        { key: "capacity", label: "Capacity" },
+        { key: "value", label: "Value gap" },
+        { key: "summary", label: "Summary" }
+      ];
+
+      const stepper = document.getElementById("stepper");
+      const progressFill = document.getElementById("progress-fill");
+      const screenRoot = document.getElementById("screen-root");
+      const prevButton = document.getElementById("btn-prev");
+      const nextButton = document.getElementById("btn-next");
+
+      const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+      const oneDecimal = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+      function num(value) {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : 0;
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function fmtNum(value) {
+        return numberFormat.format(Math.round(num(value)));
+      }
+
+      function fmtDec(value, digits = 1) {
+        if (digits === 0) return fmtNum(value);
+        return oneDecimal.format(num(value));
+      }
+
+      function fmtMoney(value) {
+        const n = num(value);
+        const sign = n < 0 ? "-" : "";
+        const abs = Math.abs(n);
+        if (abs >= 1000000) return `${sign}$${(abs / 1000000).toFixed(2)}M`;
+        if (abs >= 1000) return `${sign}$${Math.round(abs / 1000)}K`;
+        return `${sign}$${Math.round(abs)}`;
+      }
+
+      function fmtPayback(value) {
+        if (!Number.isFinite(value) || value <= 0) return "N/A";
+        if (value >= 120) return ">120 months";
+        return `${fmtDec(value)} months`;
+      }
+
+      function calc() {
+        const s = Object.fromEntries(Object.entries(state).map(([key, value]) => [key, key === "step" ? value : num(value)]));
+
+        const currentThroughput = s.hours > 0 ? s.annualProd / s.hours : 0;
+        const annualEnergyCost = s.annualProd * s.energyPerTon * s.energyCost;
+
+        const newEnergyPerTon = s.energyPerTon * (1 - s.energyReduction / 100);
+        const newPressSpeed = s.pressSpeed * (1 + s.speedIncrease / 100);
+        const annualEnergyCostNew = s.annualProd * newEnergyPerTon * s.energyCost;
+        const energySavings = annualEnergyCost - annualEnergyCostNew;
+
+        const theoreticalNewAnnual = newPressSpeed * s.hours;
+        const theoreticalAdditionalTons = Math.max(0, theoreticalNewAnnual - s.annualProd);
+        const theoreticalAdditionalProfit = theoreticalAdditionalTons * s.margin;
+        const theoreticalTotalBenefit = energySavings + theoreticalAdditionalProfit;
+        const theoreticalPayback = theoreticalTotalBenefit > 0 ? (s.qrContainerCost / theoreticalTotalBenefit) * 12 : Infinity;
+
+        const caps = [
+          { name: "Press (post-QR)", shortName: "Press", value: newPressSpeed, key: "press" },
+          { name: "Billet heater", shortName: "Heater", value: s.heaterCap, key: "heater" },
+          { name: "Cooling table", shortName: "Cooling", value: s.coolingCap, key: "cooling" }
+        ];
+        const limiting = caps.reduce((a, b) => (a.value < b.value ? a : b));
+        const limitingValue = limiting.value;
+        const constrainedAnnual = limitingValue * s.hours;
+        const actualAdditionalTons = Math.max(0, constrainedAnnual - s.annualProd);
+        const actualAdditionalProfit = actualAdditionalTons * s.margin;
+        const actualTotalBenefit = energySavings + actualAdditionalProfit;
+        const actualPayback = actualTotalBenefit > 0 ? (s.qrContainerCost / actualTotalBenefit) * 12 : Infinity;
+
+        const lostTons = Math.max(0, theoreticalNewAnnual - constrainedAnnual);
+        const lostValue = lostTons * s.margin;
+        const captureRate = theoreticalNewAnnual > 0 ? clamp((constrainedAnnual / theoreticalNewAnnual) * 100, 0, 100) : 100;
+        const lostCapacity = Math.max(0, newPressSpeed - limitingValue);
+
+        return {
+          currentThroughput,
+          annualEnergyCost,
+          newEnergyPerTon,
+          newPressSpeed,
+          annualEnergyCostNew,
+          energySavings,
+          theoreticalNewAnnual,
+          theoreticalAdditionalTons,
+          theoreticalAdditionalProfit,
+          theoreticalTotalBenefit,
+          theoreticalPayback,
+          caps,
+          limiting,
+          limitingValue,
+          constrainedAnnual,
+          actualAdditionalTons,
+          actualAdditionalProfit,
+          actualTotalBenefit,
+          actualPayback,
+          lostTons,
+          lostValue,
+          captureRate,
+          lostCapacity
+        };
+      }
+
+      function inputField(label, key, unit, hint) {
+        const safeHint = hint ? `<span class="hint">${hint}</span>` : "";
+        return `
+          <label class="input-field">
+            <span>
+              <span class="field-label">${label}</span>
+              ${safeHint}
+            </span>
+            <span class="input-control">
+              <input type="number" inputmode="decimal" data-key="${key}" value="${state[key]}" step="any" aria-label="${label}">
+              <span class="unit">${unit}</span>
+            </span>
+          </label>
+        `;
+      }
+
+      function metric(label, value, sub, tone) {
+        const toneClass = tone ? ` ${tone}` : "";
+        return `
+          <div class="metric${toneClass}">
+            <div class="metric-label">${label}</div>
+            <div class="metric-value">${value}</div>
+            ${sub ? `<div class="metric-sub">${sub}</div>` : ""}
+          </div>
+        `;
+      }
+
+      function callout(tone, mark, html) {
+        return `
+          <div class="callout ${tone}">
+            <div class="callout-mark" aria-hidden="true">${mark}</div>
+            <div>${html}</div>
+          </div>
+        `;
+      }
+
+      function screenCurrent(d) {
+        const utilization = state.pressSpeed > 0 ? (d.currentThroughput / state.pressSpeed) * 100 : 0;
+        return `
+          <div class="screen">
+            <div class="screen-head">
+              <div class="screen-kicker">Step 1 - Baseline</div>
+              <h2 class="screen-title">What's your operation today?</h2>
+              <p class="screen-sub">Set your current production, energy, and margin assumptions. Every indicator updates live.</p>
+            </div>
+            <div class="layout-2col layout-wide">
+              <div>
+                <div class="section-label">Inputs</div>
+                <div class="input-stack">
+                  ${inputField("Annual production", "annualProd", "ton/yr")}
+                  ${inputField("Press speed", "pressSpeed", "ton/hr")}
+                  ${inputField("Operating hours", "hours", "hr/yr")}
+                  ${inputField("Energy per ton", "energyPerTon", "kWh/ton")}
+                  ${inputField("Energy cost", "energyCost", "USD/kWh")}
+                  ${inputField("Margin per ton", "margin", "USD/ton")}
+                </div>
+              </div>
+              <div>
+                <div class="section-label">Baseline</div>
+                <div class="metric-grid">
+                  ${metric("Current throughput", `${fmtDec(d.currentThroughput)} ton/hr`, "Annual production divided by hours", "")}
+                  ${metric("Annual energy cost", `${fmtMoney(d.annualEnergyCost)}/yr`, "Estimated current consumption", "")}
+                  ${metric("Press utilization", `${fmtDec(utilization, 0)}%`, `Theoretical capacity: ${fmtNum(state.pressSpeed * state.hours)} ton/yr`, utilization > 100 ? "warning" : "")}
+                  ${metric("Base margin", `${fmtMoney(state.margin)}/ton`, "Value used for additional production", "")}
+                </div>
+                <div style="margin-top: 14px;">
+                  ${callout("success", "QR", "<strong>QR Container:</strong> an extrusion container engineered to reduce energy use and increase press speed versus traditional containers.")}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function screenQR(d) {
+        return `
+          <div class="screen">
+            <div class="screen-head">
+              <div class="screen-kicker">Step 2 - QR impact</div>
+              <h2 class="screen-title">The QR Container effect</h2>
+              <p class="screen-sub">Model the energy reduction, speed gain, and investment cost for your case.</p>
+            </div>
+            <div class="layout-2col layout-wide">
+              <div>
+                <div class="section-label">Impact and cost</div>
+                <div class="input-stack">
+                  ${inputField("Energy reduction", "energyReduction", "%")}
+                  ${inputField("Speed increase", "speedIncrease", "%")}
+                  ${inputField("QR Container cost", "qrContainerCost", "USD")}
+                </div>
+                <div style="margin-top: 14px;">
+                  ${callout("warning", "%", "Use conservative percentages to build a more credible investment case. You can adjust these values to compare scenarios.")}
+                </div>
+              </div>
+              <div>
+                <div class="section-label">Before vs after</div>
+                <div class="comparison-stack">
+                  <div class="compare-row">
+                    <div class="compare-box">
+                      <div class="metric-label">Energy per ton</div>
+                      <div class="metric-value">${fmtNum(state.energyPerTon)}</div>
+                      <div class="metric-sub">current kWh/ton</div>
+                    </div>
+                    <div class="compare-arrow" aria-hidden="true">></div>
+                    <div class="compare-box after">
+                      <div class="metric-label">Energy per ton</div>
+                      <div class="metric-value">${fmtNum(d.newEnergyPerTon)}</div>
+                      <div class="metric-sub">kWh/ton with QR</div>
+                    </div>
+                  </div>
+                  <div class="compare-row">
+                    <div class="compare-box">
+                      <div class="metric-label">Press speed</div>
+                      <div class="metric-value">${fmtDec(state.pressSpeed)}</div>
+                      <div class="metric-sub">current ton/hr</div>
+                    </div>
+                    <div class="compare-arrow" aria-hidden="true">></div>
+                    <div class="compare-box after">
+                      <div class="metric-label">Press speed</div>
+                      <div class="metric-value">${fmtDec(d.newPressSpeed)}</div>
+                      <div class="metric-sub">ton/hr with QR</div>
+                    </div>
+                  </div>
+                  <div class="compare-row">
+                    <div class="compare-box">
+                      <div class="metric-label">Energy cost</div>
+                      <div class="metric-value">${fmtMoney(d.annualEnergyCost)}</div>
+                      <div class="metric-sub">per year</div>
+                    </div>
+                    <div class="compare-arrow" aria-hidden="true">></div>
+                    <div class="compare-box after">
+                      <div class="metric-label">Energy cost</div>
+                      <div class="metric-value">${fmtMoney(d.annualEnergyCostNew)}</div>
+                      <div class="metric-sub">per year with QR</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function screenQRROI(d) {
+        return `
+          <div class="screen">
+            <div class="screen-head">
+              <div class="screen-kicker">Step 3 - QR ROI</div>
+              <h2 class="screen-title">What the QR Container unlocks</h2>
+              <p class="screen-sub">First, see the return if the whole system could keep up with the faster press.</p>
+            </div>
+            <div class="hero-metric">
+              <div>
+                <div class="metric-label">Theoretical QR Container payback</div>
+                <div class="metric-value">${fmtPayback(d.theoreticalPayback)}</div>
+                <div class="metric-sub">Investment ${fmtMoney(state.qrContainerCost)} - potential annual return ${fmtMoney(d.theoreticalTotalBenefit)}</div>
+              </div>
+            </div>
+            <div class="metric-grid three">
+              ${metric("Energy savings", `${fmtMoney(d.energySavings)}/yr`, `${fmtDec(state.energyReduction, 0)}% less energy`, "success")}
+              ${metric("Additional tons", fmtNum(d.theoreticalAdditionalTons), "If the system keeps up", "")}
+              ${metric("Additional profit", `${fmtMoney(d.theoreticalAdditionalProfit)}/yr`, `At ${fmtMoney(state.margin)}/ton`, "success")}
+            </div>
+            <div class="stage-line">
+              <div class="stage">New press speed<b>${fmtDec(d.newPressSpeed)} ton/hr</b></div>
+              <div class="stage">New annual capacity<b>${fmtNum(d.theoreticalNewAnnual)} tons</b></div>
+              <div class="stage">Potential benefit<b>${fmtMoney(d.theoreticalTotalBenefit)}</b></div>
+            </div>
+            ${callout("success", "+", `The theoretical case is attractive if the rest of the system can sustain <strong>${fmtDec(d.newPressSpeed)} ton/hr</strong>. Next, we validate the real capacity of the billet heater and cooling table.`)}
+          </div>
+        `;
+      }
+
+      function capacityBars(d) {
+        const maxVal = Math.max(...d.caps.map((c) => c.value), 1) * 1.08;
+        return d.caps.map((c) => {
+          const width = clamp((c.value / maxVal) * 100, 3, 100);
+          const isLimit = c.key === d.limiting.key;
+          return `
+            <div class="capacity-row">
+              <div class="capacity-name">${c.name}</div>
+              <div class="track" aria-label="${c.name}: ${fmtDec(c.value)} tons per hour">
+                <div class="fill ${c.key} ${isLimit ? "limit" : ""}" style="--w:${width}%">${fmtDec(c.value)}</div>
+              </div>
+              <div class="capacity-value">t/h</div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function screenCapacity(d) {
+        const hasBottleneck = d.limiting.key !== "press";
+        return `
+          <div class="screen">
+            <div class="screen-head">
+              <div class="screen-kicker">Step 4 - Real capacity</div>
+              <h2 class="screen-title">Reality check: System capacity</h2>
+              <p class="screen-sub">The press can accelerate, but real production is limited by the slowest equipment in the line.</p>
+            </div>
+            <div class="layout-2col layout-wide">
+              <div>
+                <div class="section-label">System capacities</div>
+                <div class="input-stack">
+                  ${inputField("Heater capacity", "heaterCap", "ton/hr")}
+                  ${inputField("Cooling capacity", "coolingCap", "ton/hr")}
+                </div>
+                <div style="margin-top: 14px;">
+                  ${metric("Actual payback", fmtPayback(d.actualPayback), hasBottleneck ? "With capacity constraint" : "No constraint detected", hasBottleneck ? "warning" : "success")}
+                </div>
+              </div>
+              <div>
+                <div class="section-label">Capacity comparison</div>
+                <div class="capacity-list">
+                  ${capacityBars(d)}
+                </div>
+                <div style="margin-top: 14px;">
+                  ${
+                    hasBottleneck
+                      ? callout("danger", "!", `<strong>Bottleneck identified: ${d.limiting.name}</strong> at ${fmtDec(d.limitingValue)} ton/hr. The press can reach ${fmtDec(d.newPressSpeed)} ton/hr, but the system maxes out earlier.`)
+                      : callout("success", "OK", `<strong>No bottleneck.</strong> The system can handle the full ${fmtDec(d.newPressSpeed)} ton/hr post-QR capacity.`)
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function screenValue(d) {
+        const hasGap = d.lostValue > 0;
+        const maxVal = Math.max(d.newPressSpeed, 1);
+        const capturedWidth = clamp((d.limitingValue / maxVal) * 100, 0, 100);
+        const lostWidth = clamp(100 - capturedWidth, 0, 100);
+        return `
+          <div class="screen">
+            <div class="screen-head">
+              <div class="screen-kicker">Step 5 - Value gap</div>
+              <h2 class="screen-title">${hasGap ? "What you're still leaving on the table" : "You're capturing the full QR benefit"}</h2>
+              <p class="screen-sub">${hasGap ? "The QR Container delivers value, but part of the capacity is still locked behind the bottleneck." : "The line can capture the full calculated QR Container benefit."}</p>
+            </div>
+            <div class="metric-grid">
+              ${metric("Actual annual benefit", `${fmtMoney(d.actualTotalBenefit)}/yr`, "Energy + captured production", "success")}
+              ${metric("Capacity captured", `${fmtDec(d.captureRate, 0)}%`, `${fmtNum(d.constrainedAnnual)} of ${fmtNum(d.theoreticalNewAnnual)} ton/yr`, hasGap ? "warning" : "success")}
+            </div>
+            <div style="margin-top: 18px;">
+              <div class="section-label">Visual post-QR breakdown</div>
+              <div class="gap-track" style="--captured:${capturedWidth}%; --lost:${lostWidth}%">
+                <div class="gap-captured">Captured: ${fmtDec(d.limitingValue)} ton/hr</div>
+                ${hasGap ? `<div class="gap-lost">Lost: ${fmtDec(d.lostCapacity)} ton/hr</div>` : ""}
+              </div>
+            </div>
+            <div style="margin-top: 14px;">
+              ${
+                hasGap
+                  ? callout("danger", "$", `There is <strong>${fmtMoney(d.lostValue)}/yr</strong> in potential profit locked behind capacity. That number helps justify a full line analysis.`)
+                  : callout("success", "OK", "No value is blocked by capacity. The QR project captures the modeled benefit.")
+              }
+            </div>
+          </div>
+        `;
+      }
+
+      function screenSummary(d) {
+        const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+        const hasGap = d.lostValue > 0;
+        return `
+          <div class="screen">
+            <div class="screen-head">
+              <div class="screen-kicker">Step 6 - Executive summary</div>
+              <h2 class="screen-title">Your ROI summary</h2>
+              <p class="screen-sub">A compact summary with actual return, savings, additional production, and the main constraint.</p>
+            </div>
+            <div class="report">
+              <div class="report-head">
+                <div>
+                  <div class="report-brand">QR ROI Calculator</div>
+                  <div class="report-title">Investment analysis</div>
+                </div>
+                <div class="report-meta">
+                  ${today}<br>
+                  Base production: ${fmtNum(state.annualProd)} ton/yr
+                </div>
+              </div>
+              <div class="report-highlight">
+                <div class="metric-label">Actual QR Container payback</div>
+                <div class="metric-value">${fmtPayback(d.actualPayback)}</div>
+                <div class="metric-sub">Investment ${fmtMoney(state.qrContainerCost)} - annual return ${fmtMoney(d.actualTotalBenefit)}</div>
+              </div>
+              <div class="report-body">
+                <div class="report-row">
+                  <div class="report-cell">
+                    <div class="metric-label">Energy savings</div>
+                    <div class="metric-value">${fmtMoney(d.energySavings)}/yr</div>
+                  </div>
+                  <div class="report-cell">
+                    <div class="metric-label">Additional profit</div>
+                    <div class="metric-value">${fmtMoney(d.actualAdditionalProfit)}/yr</div>
+                  </div>
+                </div>
+                <div class="report-row">
+                  <div class="report-cell">
+                    <div class="metric-label">Total annual benefit</div>
+                    <div class="metric-value">${fmtMoney(d.actualTotalBenefit)}</div>
+                  </div>
+                  <div class="report-cell">
+                    <div class="metric-label">${hasGap ? "Bottleneck" : "System status"}</div>
+                    <div class="metric-value">${hasGap ? d.limiting.name : "No constraint"}</div>
+                  </div>
+                </div>
+                ${
+                  hasGap
+                    ? `<div class="report-row">
+                        <div class="report-cell">
+                          <div class="metric-label">Locked value</div>
+                          <div class="metric-value">${fmtMoney(d.lostValue)}/yr</div>
+                        </div>
+                        <div class="report-cell">
+                          <div class="metric-label">Uncaptured capacity</div>
+                          <div class="metric-value">${fmtDec(d.lostCapacity)} ton/hr</div>
+                        </div>
+                      </div>`
+                    : ""
+                }
+              </div>
+            </div>
+            <div class="actions">
+              <button class="button primary" type="button" data-action="download-report">Download report</button>
+              <button class="button" type="button" data-action="print-report">Print / PDF</button>
+              <button class="button" type="button" data-action="contact">Contact sales</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStepper() {
+        stepper.innerHTML = steps.map((step, index) => `
+          <button class="step ${index === state.step ? "active" : ""}" type="button" data-action="go-step" data-step="${index}" ${index === state.step ? 'aria-current="step"' : ""}>
+            <span class="step-num">0${index + 1}</span>
+            <span class="step-label">${step.label}</span>
+          </button>
+        `).join("");
+        progressFill.style.setProperty("--progress", `${((state.step + 1) / steps.length) * 100}%`);
+      }
+
+      function render(options = {}) {
+        const d = calc();
+        const renderers = [screenCurrent, screenQR, screenQRROI, screenCapacity, screenValue, screenSummary];
+        renderStepper();
+        screenRoot.innerHTML = renderers[state.step](d);
+
+        prevButton.disabled = state.step === 0;
+        nextButton.disabled = state.step === steps.length - 1;
+        nextButton.textContent = state.step === steps.length - 1 ? "Complete" : "Next";
+
+        if (options.focusKey) {
+          const input = screenRoot.querySelector(`[data-key="${options.focusKey}"]`);
+          if (input) {
+            if (typeof options.rawValue === "string") input.value = options.rawValue;
+            input.focus({ preventScroll: true });
+            try {
+              const len = input.value.length;
+              input.setSelectionRange(len, len);
+            } catch (error) {
+              /* Number inputs do not always expose text selection. */
+            }
+          }
+        }
+      }
+
+      function currentReportText() {
+        const d = calc();
+        return [
+          "QR ROI Calculator",
+          "Investment summary",
+          "",
+          `Base annual production: ${fmtNum(state.annualProd)} ton/yr`,
+          `Current press speed: ${fmtDec(state.pressSpeed)} ton/hr`,
+          `Post-QR speed: ${fmtDec(d.newPressSpeed)} ton/hr`,
+          `Annual energy savings: ${fmtMoney(d.energySavings)}`,
+          `Annual additional profit: ${fmtMoney(d.actualAdditionalProfit)}`,
+          `Total annual benefit: ${fmtMoney(d.actualTotalBenefit)}`,
+          `Actual payback: ${fmtPayback(d.actualPayback)}`,
+          `Bottleneck: ${d.lostValue > 0 ? d.limiting.name : "No constraint"}`,
+          `Locked value: ${fmtMoney(d.lostValue)}/yr`
+        ].join("\n");
+      }
+
+      function downloadReport() {
+        const blob = new Blob([currentReportText()], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "qr-roi-report.txt";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function contactSales() {
+        const subject = encodeURIComponent("QR Container ROI analysis");
+        const body = encodeURIComponent(currentReportText());
+        window.location.href = `mailto:?subject=${subject}&body=${body}`;
+      }
+
+      document.addEventListener("click", (event) => {
+        const trigger = event.target.closest("[data-action]");
+        if (!trigger) return;
+        const action = trigger.dataset.action;
+
+        if (action === "prev" && state.step > 0) {
+          state.step -= 1;
+          render();
+        }
+
+        if (action === "next" && state.step < steps.length - 1) {
+          state.step += 1;
+          render();
+        }
+
+        if (action === "go-step") {
+          state.step = Number(trigger.dataset.step);
+          render();
+        }
+
+        if (action === "restart") {
+          Object.assign(state, initialState);
+          render();
+        }
+
+        if (action === "download-report") {
+          downloadReport();
+        }
+
+        if (action === "print-report") {
+          window.print();
+        }
+
+        if (action === "contact") {
+          contactSales();
+        }
+      });
+
+      screenRoot.addEventListener("input", (event) => {
+        const input = event.target.closest("input[data-key]");
+        if (!input) return;
+        const key = input.dataset.key;
+        const rawValue = input.value;
+        const parsed = Number(rawValue);
+        if (Number.isFinite(parsed)) {
+          state[key] = parsed;
+          render({ focusKey: key, rawValue });
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
